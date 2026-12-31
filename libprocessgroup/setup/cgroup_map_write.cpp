@@ -142,8 +142,13 @@ static bool MountV2CgroupController(CgroupDescriptor& descriptor) {
         return false;
     }
 
-    if (mount("none", controller->path().c_str(), "cgroup2", MS_NODEV | MS_NOEXEC | MS_NOSUID,
-              "memory_recursiveprot") < 0) {
+    const unsigned long flags = MS_NODEV | MS_NOEXEC | MS_NOSUID;
+    int ret = mount("none", controller->path().c_str(), "cgroup2", flags, "memory_recursiveprot");
+    if (ret < 0 && errno == EINVAL) {
+        // Kernels older than 5.7 reject memory_recursiveprot.
+        ret = mount("none", controller->path().c_str(), "cgroup2", flags, nullptr);
+    }
+    if (ret < 0) {
         PLOG(ERROR) << "Failed to mount cgroup v2";
         return IsOptionalController(controller);
     }
